@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Feliz Cumpleaños Valentina</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #f7f5f0;
+        }
+
+        body {
+            /* CONFIGURACIÓN DEL GIF DE SNOOPY DE FONDO */
+            background-image: url('fondo.gif'); 
+            background-repeat: no-repeat;
+            background-position: center;
+            background-size: contain;
+            
+            /* Centrado absoluto reforzado para que no se mueva en móviles */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: fixed; 
+            top: 0;
+            left: 0;
+        }
+
+        /* El recuadro transparente tipo carta ajustado perfectamente */
+        #contenedorCarta {
+            position: absolute;
+            width: 85%;
+            max-width: 480px; 
+            height: 65%;
+            max-height: 520px;
+            background-color: rgba(255, 255, 255, 0.55); /* Efecto vidrio traslúcido */
+            border-radius: 15px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            pointer-events: none; /* Los toques pasan directo al lienzo */
+            z-index: 1;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 2; /* Captura el movimiento táctil del dedo */
+        }
+    </style>
+</head>
+<body>
+
+    <audio id="musicaFondo" src="musica.mp3" loop preload="auto"></audio>
+
+    <div id="contenedorCarta"></div>
+
+    <canvas id="lienzoEfecto"></canvas>
+
+    <script>
+        const canvas = document.getElementById('lienzoEfecto');
+        const ctx = canvas.getContext('2d');
+        const audio = document.getElementById('musicaFondo');
+        const contenedorCarta = document.getElementById('contenedorCarta');
+
+        function ajustarPantalla() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        ajustarPantalla();
+
+        let audioIniciado = false;
+
+        function activarAudio() {
+            if (!audioIniciado) {
+                audio.play()
+                .then(() => {
+                    audioIniciado = true;
+                })
+                .catch(error => {
+                    console.log("Esperando interacción para el audio...", error);
+                });
+            }
+        }
+
+        // =========================================================================
+        // TU CARTA PERSONALIZADA CORREGIDA Y ACTUALIZADA
+        // =========================================================================
+        const textoCompleto = "¡FELIZ CUMPLEAÑOS, VALENTINA!                En este día especial estás cumpliendo un año más de vida y te deseo de corazón que la pases muy bien. Sé que a veces se puede sentir que todo alrededor es un curso repetitivo, aburrido o confuso; un desorden de palabras y ruidos en el aire. Pero este día es hermoso porque marca el momento en que nuestro mundo se llenó de color gracias a ti. Tu cumpleaños es uno de los días más importantes y especiales, así que espero que te levantes con toda la energía para disfrutarlo. ¡Feliz cumpleaños, Valentina! Posdata: Tu pijama y abrigo de Snoopy irán conmigo, porque ya se acerca el día en que nos veremos.";
+
+        // Ajustes físicos y de tamaño ideales para pantallas móviles
+        const configuracion = {
+            radioInteraccion: 105,  // Radio del imán que atrae las letras
+            fuerzaAtraccion: 1.3,   // Fuerza magnética hacia el dedo
+            retornoSuave: 0.07,     // Elasticidad de regreso
+            fontSize: 16            // Tamaño óptimo para que no desborde el recuadro
+        };
+
+        const mouse = { x: -1000, y: -1000 };
+
+        // --- CAPTURA DE MOVIMIENTO ---
+        window.addEventListener('mousemove', (e) => {
+            activarAudio(); 
+            mouse.x = e.clientX;
+            mouse.y = e.clientY;
+        });
+
+        window.addEventListener('mouseout', () => {
+            mouse.x = -1000;
+            mouse.y = -1000;
+        });
+
+        function actualizarTouch(e) {
+            activarAudio(); 
+            if (e.touches.length > 0) {
+                mouse.x = e.touches[0].clientX;
+                mouse.y = e.touches[0].clientY;
+            }
+        }
+
+        window.addEventListener('touchstart', actualizarTouch, { passive: false });
+        window.addEventListener('touchmove', (e) => {
+            e.preventDefault(); 
+            actualizarTouch(e);
+        }, { passive: false });
+
+        window.addEventListener('touchend', () => {
+            mouse.x = -1000;
+            mouse.y = -1000;
+        });
+
+        // --- CLASE PARTÍCULA MAGNÉTICA ---
+        class LetraParticula {
+            constructor(caracter, xOriginal, yOriginal) {
+                this.caracter = caracter;
+                this.xOriginal = xOriginal;
+                this.yOriginal = yOriginal;
+                this.x = xOriginal;
+                this.y = yOriginal;
+                // Desfase para que formen un grupo natural al juntarse en el dedo
+                this.desfaseX = (Math.random() - 0.5) * 35;
+                this.desfaseY = (Math.random() - 0.5) * 35;
+            }
+
+            actualizar() {
+                let dx = mouse.x - this.x;
+                let dy = mouse.y - this.y;
+                let Math_distancia = Math.sqrt(dx * dx + dy * dy);
+
+                if (Math_distancia < configuracion.radioInteraccion) {
+                    let destinoX = mouse.x + this.desfaseX;
+                    let destinoY = mouse.y + this.desfaseY;
+
+                    this.x += (destinoX - this.x) * (0.05 * configuracion.fuerzaAtraccion);
+                    this.y += (destinoY - this.y) * (0.05 * configuracion.fuerzaAtraccion);
+                } else {
+                    this.x += (this.xOriginal - this.x) * configuracion.retornoSuave;
+                    this.y += (this.yOriginal - this.y) * configuracion.retornoSuave;
+                }
+            }
+
+            dibujar() {
+                ctx.fillStyle = 'rgba(40, 40, 40, 0.95)'; 
+                ctx.font = `bold ${configuracion.fontSize}px monospace`; 
+                ctx.fillText(this.caracter, this.x, this.y);
+            }
+        }
+
+        const listaLetras = [];
+
+        // --- MAQUETACIÓN EXACTA BASADA EN EL RECUADRO ---
+        function inicializarTexto() {
+            listaLetras.length = 0; 
+            ctx.font = `bold ${configuracion.fontSize}px monospace`;
+
+            // Le pedimos al navegador la ubicación exacta del recuadro central en pixeles
+            let rect = contenedorCarta.getBoundingClientRect();
+            
+            let inicioX = rect.left;
+            let inicioY = rect.top;
+            let anchoCarta = rect.width;
+
+            // Márgenes internos adaptables para celulares
+            let paddingInternoX = window.innerWidth < 500 ? 20 : 30;
+            let paddingInternoY = window.innerWidth < 500 ? 35 : 45;
+
+            let xActual = inicioX + paddingInternoX;
+            let yActual = inicioY + paddingInternoY;
+            let anchoMaximoTexto = anchoCarta - (paddingInternoX * 2);
+            let altoLinea = configuracion.fontSize * 1.6; // Espaciado cómodo entre renglones
+
+            const palabras = textoCompleto.split(' ');
+
+            palabras.forEach(palabra => {
+                let anchoPalabra = ctx.measureText(palabra + ' ').width;
+
+                if (xActual + anchoPalabra > inicioX + paddingInternoX + anchoMaximoTexto) {
+                    xActual = inicioX + paddingInternoX;
+                    yActual += altoLinea;
+                }
+
+                for (let i = 0; i < palabra.length; i++) {
+                    let letra = palabra[i];
+                    let anchoLetra = ctx.measureText(letra).width;
+                    
+                    listaLetras.push(new LetraParticula(letra, xActual, yActual));
+                    xActual += anchoLetra;
+                }
+                
+                xActual += ctx.measureText(' ').width;
+            });
+        }
+
+        function animar() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            listaLetras.forEach(letra => {
+                letra.actualizar();
+                letra.dibujar();
+            });
+            requestAnimationFrame(animar);
+        }
+
+        inicializarTexto();
+        animar();
+
+        // Escucha cambios de tamaño (cuando se ocultan barras del navegador móvil)
+        window.addEventListener('resize', () => {
+            ajustarPantalla();
+            inicializarTexto();
+        });
+    </script>
+</body>
+</html>
